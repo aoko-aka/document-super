@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<title>書類が増えすぎる</title>
+<style>
+body {
+  margin: 0;
+  background: #2b2b2b;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+  font-family: sans-serif;
+}
+canvas {
+  background: #f0f0f0;
+  box-shadow: 0 0 20px rgba(0,0,0,0.5);
+  cursor: pointer;
+}
+</style>
+</head>
+<body>
+<canvas id="game" width="800" height="500"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+let papers = [];
+let gameOver = false;
+let reminderVisible = false;
+let auditVisible = false;
+let overtimeVisible = false;
+let startTime = Date.now();
+let score = 0;
+
+const paperLabels = [
+  "個別機能訓練加算",
+  "科学的介護推進体制加算",
+  "口腔機能向上加算",
+  "栄養マネジメント強化加算",
+  "介護職員処遇改善加算",
+  "ADL維持等加算"
+];
+
+// --- 書類生成 ---
+function createPaper(extra=false) {
+  return {
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    w: 140 + Math.random() * 80,
+    h: 180 + Math.random() * 100,
+    rotation: (Math.random() - 0.5) * 0.4,
+    label: paperLabels[Math.floor(Math.random() * paperLabels.length)],
+    failed: extra
+  };
+}
+
+function addPaper() {
+  const success = Math.random() > 0.3; // 加算成功率70%
+
+  if (success) {
+    score += 10;
+    papers.push(createPaper());
+  } else {
+    score -= 30;
+    // 返戻イベント
+    const returns = 3 + Math.floor(Math.random() * 3);
+    for (let i = 0; i < returns; i++) {
+      papers.push(createPaper(true));
+    }
+  }
+
+  reminderVisible = false;
+  auditVisible = false;
+  overtimeVisible = false;
+
+  if (papers.length > 35) gameOver = true;
+}
+
+// --- クリック ---
+canvas.addEventListener("click", () => {
+  if (gameOver) {
+    papers = [];
+    gameOver = false;
+    reminderVisible = auditVisible = overtimeVisible = false;
+    startTime = Date.now();
+    score = 0;
+    return;
+  }
+  addPaper();
+});
+
+// --- 描画 ---
+function drawPaper(p) {
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.rotation);
+
+  ctx.fillStyle = p.failed ? "#ffecec" : "#ffffff";
+  ctx.fillRect(0, 0, p.w, p.h);
+  ctx.strokeStyle = "#ccc";
+  ctx.strokeRect(0, 0, p.w, p.h);
+
+  ctx.fillStyle = "#444";
+  ctx.font = "12px sans-serif";
+  ctx.fillText(p.label, 10, 20);
+
+  if (p.failed) {
+    ctx.fillStyle = "#c00";
+    ctx.fillText("返戻", 10, 40);
+  }
+
+  ctx.restore();
+}
+
+// --- 定期イベント ---
+setInterval(() => {
+  if (!gameOver && papers.length > 4) reminderVisible = true;
+}, 8000);
+
+setInterval(() => {
+  if (!gameOver && Math.random() < 0.25) auditVisible = true;
+}, 12000);
+
+setInterval(() => {
+  const elapsed = (Date.now() - startTime) / 1000;
+  if (!gameOver && elapsed > 60 && Math.random() < 0.4) {
+    overtimeVisible = true;
+  }
+}, 10000);
+
+// --- ポップアップ ---
+function popup(text) {
+  ctx.fillStyle = "rgba(255,255,255,0.95)";
+  ctx.fillRect(200, 200, 400, 80);
+  ctx.strokeStyle = "#999";
+  ctx.strokeRect(200, 200, 400, 80);
+  ctx.fillStyle = "#000";
+  ctx.font = "20px sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(text, 400, 250);
+  ctx.textAlign = "left";
+}
+
+// --- メイン描画 ---
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  const elapsed = (Date.now() - startTime) / 1000;
+  let dark = elapsed > 60 ? Math.min((elapsed - 60) / 30, 0.6) : 0;
+
+  ctx.fillStyle = "#555";
+  ctx.font = "16px sans-serif";
+  ctx.fillText("クリック = 記録を書く", 20, 30);
+  ctx.fillText(`書類数: ${papers.length}`, 20, 55);
+  ctx.fillText(`スコア: ${score}`, 20, 80);
+
+  papers.forEach(drawPaper);
+
+  if (reminderVisible) popup("追記してください");
+  if (auditVisible) popup("監査対応です");
+  if (overtimeVisible) popup("もう少しだけ");
+
+  if (dark > 0) {
+    ctx.fillStyle = `rgba(0,0,0,${dark})`;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  if (gameOver) {
+    ctx.fillStyle = "rgba(0,0,0,0.7)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = "#fff";
+    ctx.font = "32px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("業務が崩壊しました", 400, 250);
+    ctx.font = "16px sans-serif";
+    ctx.fillText("クリックで最初から", 400, 290);
+    ctx.textAlign = "left";
+  }
+
+  requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+</body>
+</html>
